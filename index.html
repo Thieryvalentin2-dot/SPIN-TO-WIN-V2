@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin To Win - Le Mambo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background: radial-gradient(circle at top, #32145f, #060009 75%);
+      color: white;
+      overflow-x: hidden;
+    }
+    .page {
+      width: min(1100px, 94vw);
+      margin: auto;
+      padding: 24px 0;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 22px;
+      gap: 10px;
+    }
+    .logo {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 1px;
+    }
+    .slogan {
+      color: #ffd166;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .btn {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      background: #ffd166;
+      color: #14051f;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .btn.dark {
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.2);
+      color: white;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 20px;
+    }
+    @media(max-width: 850px) {
+      .grid { grid-template-columns: 1fr; }
+      .logo { font-size: 28px; }
+    }
+    .card {
+      background: rgba(255,255,255,.09);
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 15px 40px rgba(0,0,0,.35);
+    }
+    .wheelBox {
+      position: relative;
+      min-height: 460px;
+      display: grid;
+      place-items: center;
+    }
+    .pointer {
+      position: absolute;
+      top: 12px;
+      z-index: 5;
+      width: 0;
+      height: 0;
+      border-left: 25px solid transparent;
+      border-right: 25px solid transparent;
+      border-top: 52px solid #ffd166;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,.5));
+    }
+    .wheel {
+      width: min(78vw, 430px);
+      height: min(78vw, 430px);
+      border-radius: 50%;
+      border: 9px solid white;
+      box-shadow: 0 0 0 8px #ffd166, 0 20px 45px rgba(0,0,0,.55);
+      transition: transform 4s cubic-bezier(.08,.8,.15,1);
+      position: relative;
+    }
+    .spin {
+      position: absolute;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      border: 7px solid white;
+      background: linear-gradient(135deg, #ff006e, #8338ec);
+      color: white;
+      font-size: 25px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(0,0,0,.45);
+    }
+    .spin:disabled { opacity: .7; }
+    .result {
+      font-size: 40px;
+      color: #ffd166;
+      font-weight: 900;
+      margin: 12px 0;
+    }
+    .small {
+      color: rgba(255,255,255,.75);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 90px 42px;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    input {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.2);
+      background: rgba(0,0,0,.25);
+      color: white;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+    }
+    td {
+      border-bottom: 1px solid rgba(255,255,255,.12);
+      padding: 9px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="header">
+      <div>
+        <div class="logo">LE MAMBO</div>
+        <div class="slogan">ORIGINAL NIGHT BAR · SPIN TO WIN</div>
+      </div>
+      <button class="btn dark" onclick="toggleAdmin()">Admin</button>
+    </div>
+
+    <div class="grid">
+      <section class="card wheelBox">
+        <div class="pointer"></div>
+        <div id="wheel" class="wheel"></div>
+        <button id="spinBtn" class="spin" onclick="spin()">SPIN</button>
+      </section>
+
+      <section class="card">
+        <h1>Tourne la roue</h1>
+        <p class="small">Les lots et les pourcentages sont modifiables dans Admin.</p>
+        <div id="resultBox" class="hidden">
+          <p>Résultat :</p>
+          <div id="result" class="result"></div>
+        </div>
+        <table><tbody id="segmentsTable"></tbody></table>
+      </section>
+    </div>
+
+    <section id="admin" class="card hidden" style="margin-top:20px;">
+      <h2>Admin</h2>
+      <p class="small">Change les segments et les chances. Le total conseillé est 100%.</p>
+      <p>Total actuel : <b id="total"></b>%</p>
+      <div id="adminRows"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+        <button class="btn dark" onclick="addSegment()">Ajouter un segment</button>
+        <button class="btn" onclick="saveSegments()">Enregistrer</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const defaultSegments = [
+      { label: "SHOOTER", weight: 45, color: "#ff006e" },
+      { label: "CONSO", weight: 20, color: "#8338ec" },
+      { label: "TICKET FDJ", weight: 20, color: "#3a86ff" },
+      { label: "ENTRÉE TIFFANY", weight: 10, color: "#06d6a0" },
+      { label: "BOUTEILLE", weight: 5, color: "#ffd166" }
+    ];
+
+    const colors = ["#ff006e", "#8338ec", "#3a86ff", "#06d6a0", "#ffd166", "#fb5607", "#ef476f", "#118ab2"];
+    let segments = JSON.parse(localStorage.getItem("mambo_segments") || "null") || defaultSegments;
+    let rotation = 0;
+    let spinning = false;
+
+    function render() {
+      const wheel = document.getElementById("wheel");
+      const step = 360 / segments.length;
+      wheel.style.background = "conic-gradient(" + segments.map((s, i) => `${s.color} ${i * step}deg ${(i + 1) * step}deg`).join(",") + ")";
+
+      document.getElementById("segmentsTable").innerHTML = segments.map(s => `<tr><td>${s.label}</td><td>${s.weight}%</td></tr>`).join("");
+      document.getElementById("total").innerText = segments.reduce((a, b) => a + Number(b.weight || 0), 0);
+
+      document.getElementById("adminRows").innerHTML = segments.map((s, i) => `
+        <div class="row">
+          <input value="${s.label}" onchange="editLabel(${i}, this.value)" />
+          <input type="number" value="${s.weight}" onchange="editWeight(${i}, this.value)" />
+          <button class="btn dark" onclick="removeSegment(${i})">×</button>
+        </div>
+      `).join("");
+    }
+
+    function pickWeighted() {
+      const valid = segments.filter(s => Number(s.weight) > 0);
+      const total = valid.reduce((sum, s) => sum + Number(s.weight), 0);
+      let random = Math.random() * total;
+      for (const s of valid) {
+        random -= Number(s.weight);
+        if (random <= 0) return s;
+      }
+      return valid[valid.length - 1];
+    }
+
+    function spin() {
+      if (spinning) return;
+      spinning = true;
+      document.getElementById("spinBtn").disabled = true;
+      document.getElementById("resultBox").classList.add("hidden");
+
+      const winner = pickWeighted();
+      const index = Math.max(0, segments.findIndex(s => s.label === winner.label));
+      const slice = 360 / segments.length;
+      const targetAngle = 360 - (index * slice + slice / 2);
+      rotation += 360 * (5 + Math.floor(Math.random() * 3)) + targetAngle;
+      document.getElementById("wheel").style.transform = `rotate(${rotation}deg)`;
+
+      setTimeout(() => {
+        document.getElementById("result").innerText = winner.label;
+        document.getElementById("resultBox").classList.remove("hidden");
+        spinning = false;
+        document.getElementById("spinBtn").disabled = false;
+      }, 4200);
+    }
+
+    function toggleAdmin() {
+      document.getElementById("admin").classList.toggle("hidden");
+    }
+
+    function editLabel(i, value) {
+      segments[i].label = value;
+      render();
+    }
+
+    function editWeight(i, value) {
+      segments[i].weight = Number(value);
+      render();
+    }
+
+    function addSegment() {
+      segments.push({ label: "NOUVEAU LOT", weight: 10, color: colors[segments.length % colors.length] });
+      render();
+    }
+
+    function removeSegment(i) {
+      segments.splice(i, 1);
+      render();
+    }
+
+    function saveSegments() {
+      localStorage.setItem("mambo_segments", JSON.stringify(segments));
+      alert("Roue enregistrée ✅");
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
